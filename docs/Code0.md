@@ -1,19 +1,29 @@
-# Code0 review worksheet
+# Code0 development notes
 
-These exercises are pending. Only describe activities actually performed. Open the project in VS Code with [Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) installed and signed in. Keep credentials and real incident data outside the workspace. Use the following prompts in Code0, inspect its answers against the files and run the checks yourself.
+The project used [Code0 by Frigga Labs](https://marketplace.visualstudio.com/items?itemName=frigga.code0) in VS Code with OpenRouter. The first two activities were read-only reviews. The last two involved test and startup changes. OpenAI Codex also helped with implementation, checking suggestions, correcting tests and writing documentation.
 
-| Task | Prompt | Independent check |
-| --- | --- | --- |
-| Trace a report | Trace New incident from the React form to MongoDB. Which fields can a client control? | In DevTools inspect POST, then reload and compare the first event with the request and response. |
-| Check conflict handling | Explain how two updates with the same version interact. Identify the atomic write and the stale edit response. | Open the same incident in two tabs. Save different notes. Check for one 200 and one 409, then refresh and inspect history. |
-| Extend validation tests | Propose a test for exactly 600 and 601 characters in a note. Check that rejection leaves the version unchanged. | Review and add the test. Run npm test and inspect both responses and stored version. |
-| Review mobile usability | Inspect the dialog and row layout for long unbroken titles at 375 px. Suggest a minimal improvement if needed. | Create a 100-character title and check scrolling, keyboard focus and whether Save is reachable. Run npm run test:browser. |
+## 1. Trace a new incident
 
-For each completed activity, write a short README entry naming the file, what Code0 suggested, what you accepted or rejected and why, the check you ran and the observed outcome. Include three to five real entries. Remove unused prompts from the submission.
+Code0 traced the React form in [src/main.jsx](../src/main.jsx) through [src/api.js](../src/api.js) to the POST handler in [server/app.js](../server/app.js). One question was whether a caller could create an incident already marked as resolved.
 
-## Explain the implementation
+The lifecycle test submits a report with status Resolved. It checks for HTTP 201, an initial status of Investigating and the original owner in the first history entry. The server constructs that initial state in [server/domain.js](../server/domain.js). The Chromium test also confirmed that a recovery note remained visible after reloading.
 
-- Why use an embedded history? An incident and its history change together in one atomic write. Long histories eventually increase response size.
-- Why check versions? Matching by ID alone allows an old tab to overwrite a new owner. Matching the version as well makes the second edit fail safely.
-- Why validate again on the server? A caller can bypass HTML form constraints. The API validates types and lengths and constructs fields explicitly.
-- Why use a temporary database for tests? It runs the real driver and database operations without changing persistent records.
+## 2. Check competing updates
+
+Code0 explained how the PATCH handler matches both the incident ID and its version. It suggested a separate existence check and reported that a valid but missing ID lacked coverage. The handler already checks existence after a failed match, and the API suite already checks a missing ID. An extra read before every write was unnecessary.
+
+The concurrent-write test checks for one HTTP 200 and one HTTP 409. A separate sequential test confirms that a second save using the old version leaves the first owner's update in place. A user who receives a conflict can copy the unsaved note and refresh before retrying.
+
+## 3. Extend integration coverage
+
+Code0 drafted five tests in [tests/api.test.js](../tests/api.test.js). They cover acceptance at 600 characters, rejection at 601, unchanged history after rejection, missing or string versions, and stale updates.
+
+Once MongoDB started, eight tests passed and two failed. Direct queries needed a MongoDB ObjectId for the string ID returned by the API. The test helper returns a pair, so the status assertions needed to extract the first element. Correcting these assumptions brought the local result to **10 passed, 0 failed** without changing the API.
+
+## 4. Debug Windows startup
+
+The demo built successfully on Windows, but MongoDB exited with code 2 before tests could run. Code0 helped apply a platform check to [server/demo.js](../server/demo.js), [tests/api.test.js](../tests/api.test.js) and [tests/browser.cjs](../tests/browser.cjs). Windows now omits the Unix socket option. Other platforms retain it.
+
+The Code0 session ended before all test corrections were complete. Separate terminal runs verified the API suite, production build and Chromium workflow. The demo also started locally. The browser test checked horizontal overflow at 375 px, created and resolved an incident, then reloaded and located its recovery note through the filters.
+
+[Implementation and tests](https://github.com/haseenasyed08/relay-incident-desk/commit/ed39359) · [GitHub Actions build and API checks](https://github.com/haseenasyed08/relay-incident-desk/actions/runs/50135670690)
