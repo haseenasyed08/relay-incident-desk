@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 (async () => {
   const db = await MongoMemoryServer.create({
     binary: { version: "7.0.24" },
-    instance: { args: ["--nounixsocket"] },
+    instance: { args: process.platform === "win32" ? [] : ["--nounixsocket"] },
   });
   process.env.MONGODB_URI = db.getUri("browser_test");
   const { records, client } = await import("../server/db.js");
