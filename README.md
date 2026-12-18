@@ -6,7 +6,7 @@ During a service outage, the current owner and the last recovery step can get bu
 
 ## Run a two-minute demo
 
-Install Node.js 24 with npm. Open a terminal in the folder containing package.json.
+Install Node.js 24 with npm. Clone this repository and open a terminal in the folder containing `package.json`.
 
 ```sh
 npm ci
@@ -60,7 +60,7 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Both suites use isolated MongoDB processes. The API suite checks five scenarios including persisted history, invalid input, missing IDs, competing updates and request parsing. The browser suite builds the application, opens a seeded record at desktop width, checks for overflow at 375 px, creates and resolves an incident, reloads and checks the filtered history. Set CHROMIUM_PATH to use an existing compatible browser executable. Set CAPTURE=1 to regenerate the screenshots with the browser suite.
+Both suites use isolated MongoDB processes. The **10 API integration tests** cover the incident lifecycle, invalid fields and IDs, concurrent writes, malformed or oversized requests, note length limits, rejected writes, version validation and stale updates. The browser suite builds the application, opens a seeded record at desktop width, checks for overflow at 375 px, creates and resolves an incident, reloads and checks the filtered history. Set CHROMIUM_PATH to use an existing compatible browser executable. Set CAPTURE=1 to regenerate the screenshots with the browser suite.
 
 The GitHub Actions workflow runs the build and API tests on pushes and pull requests. The browser suite runs separately.
 
@@ -70,4 +70,13 @@ Relay binds to loopback for local evaluation. There is no authentication, author
 
 ## AI development experience
 
-OpenAI Codex assisted with implementation, test design, debugging and documentation. Code0 use has not been verified. The [Code0 review worksheet](docs/Code0.md) contains proposed tasks only. Replace this paragraph with the actual Code0 assistance, independent checks and outcomes from the candidate's session before submission.
+[Code0](https://marketplace.visualstudio.com/items?itemName=frigga.code0) ran in VS Code with OpenRouter. OpenAI Codex also assisted with implementation, test design, debugging and documentation.
+
+| Activity | Code0 assistance | Independent check and outcome |
+| --- | --- | --- |
+| Incident creation | Traced the React form through Express to MongoDB. | The lifecycle test confirmed that a report submitted as Resolved starts as Investigating and preserves the original owner in its history. |
+| Concurrent edits | Reviewed version matching and suggested extra checks. | The existing tests already covered missing IDs. Competing saves returned one 200 and one 409, so the atomic update was retained. |
+| API tests | Drafted five tests for note length, rejected writes and version conflicts. | Corrected database ID types and HTTP status assertions. All 10 tests passed locally. |
+| Windows startup | Helped apply a platform check for the Unix socket option. | The demo started and the Chromium workflow passed, including a 375 px layout check and a reload after resolution. |
+
+[Development notes, corrections and verification details](docs/Code0.md)
