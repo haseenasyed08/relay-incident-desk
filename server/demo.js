@@ -2,7 +2,7 @@
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 const instance = await MongoMemoryServer.create({
   binary: { version: "7.0.24" },
-  instance: { args: ["--nounixsocket"] },
+  instance: { args: process.platform === "win32" ? [] : ["--nounixsocket"] },
 });
 process.env.MONGODB_URI = instance.getUri("relay_demo");
 import { spawn } from "node:child_process";
