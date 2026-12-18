@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { MongoMemoryServer } from "mongodb-memory-server-core";
 import { MongoClient } from "mongodb";
 import { createApp } from "../server/app.js";
+import { ObjectId } from "mongodb";
 let db, client, records, server, url;
 before(async () => {
   db = await MongoMemoryServer.create({
     binary: { version: "7.0.24" },
-    instance: { args: ["--nounixsocket"] },
+    instance: { args: process.platform === "win32" ? [] : ["--nounixsocket"] },
   });
   client = new MongoClient(db.getUri());
   records = client.db("relay_test").collection("incidents");
@@ -102,4 +103,74 @@ test("malformed JSON and oversized requests give safe errors", async () => {
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error, "Malformed JSON.");
   assert.equal((await send({ note: "a".repeat(14000) }))[0], 413);
+});
+
+test("update note accepts exactly 600 characters", async () => {
+  const [, item] = await send(report);
+  const note = "x".repeat(600);
+  const [code] = await send(
+    { ...update, note, version: item.version },
+    item._id,
+  );
+  assert.equal(code, 200);
+  const saved = await records.findOne({ _id: new ObjectId(item._id) });
+  assert.equal(saved.version, 1);
+  assert.equal(saved.events[saved.events.length - 1].note, note);
+});
+
+test("update rejects note longer than 600 characters", async () => {
+  const [, item] = await send(report);
+  const note = "x".repeat(601);
+  const [code] = await send(
+    { ...update, note, version: item.version },
+    item._id,
+  );
+  assert.equal(code, 400);
+});
+
+test("rejected update leaves version and event history unchanged", async () => {
+  const [, item] = await send(report);
+  const before = await records.findOne({ _id: new ObjectId(item._id) });
+  const note = "x".repeat(601);
+  const [code] = await send(
+    { ...update, note, version: item.version },
+    item._id,
+  );
+  assert.equal(code, 400);
+  const after = await records.findOne({ _id: new ObjectId(item._id) });
+  assert.equal(after.version, before.version);
+  assert.deepEqual(after.events, before.events);
+});
+
+test("update rejects missing and string-type version values", async () => {
+  const [, item] = await send(report);
+  // missing version field
+  const noVer = { ...update };
+  delete noVer.version;
+  assert.equal((await send(noVer, item._id))[0], 400);
+  // version supplied as a string instead of number
+  const strVer = { ...update, version: "1" };
+  assert.equal((await send(strVer, item._id))[0], 400);
+});
+
+test("sequential stale update returns 409 without overwriting latest incident", async () => {
+  const [, item] = await send(report);
+  const [firstCode] = await send(
+    { ...update, status: "Monitoring", version: item.version },
+    item._id,
+  );
+  assert.equal(firstCode, 200);
+  const latest = await records.findOne({ _id: new ObjectId(item._id) });
+  assert.equal(latest.version, 1);
+
+  const [secondCode] = await send(
+    { ...update, owner: "C", status: "Resolved", version: 0 },
+    item._id,
+  );
+  assert.equal(secondCode, 409);
+
+  const still = await records.findOne({ _id: new ObjectId(item._id) });
+  assert.equal(still.version, 1);
+  assert.equal(still.owner, "B");
+  assert.strictEqual(still.events.length, latest.events.length);
 });
