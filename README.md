@@ -22,6 +22,15 @@ Open http://127.0.0.1:3000 when the server reports it is listening. The first ru
 
 ![Incident details and update form](docs/history.png)
 
+### Try a conflicting update in two tabs
+
+Open the same fresh **Checkout timeouts** report in two tabs before either tab saves an update.
+
+1. In the first tab, change the owner from Alex to Sam, set **Monitoring** and save “Rolled back release 42.”
+2. In the second tab, select **Resolved** and save “Checkout succeeded on retry.” The server returns HTTP 409. The dialog stays open with the unsaved note available to copy.
+3. Copy the note, close the dialog and refresh. Confirm that Sam is still the owner and that the history contains exactly two entries. Review the newer update before deciding whether to retry.
+4. To finish the demo, reopen the incident, confirm recovery and save the resolution again. Reload, search for Sam and filter by **Resolved** and **Critical**. The incident now has three entries. The rejected save added none.
+
 ## Keep records across restarts
 
 Start MongoDB locally or create a dedicated MongoDB Atlas database. The default is mongodb://127.0.0.1:27017/relay. For another connection, copy .env.example to .env and set MONGODB_URI including a database name. Keep credentials out of Git. The database user needs read, write and index creation permissions.
